@@ -1,0 +1,53 @@
+version: '3.8'
+
+# 定义我们的网络，所有服务都在这个网络里互相通信
+networks:
+  soc-ctf-network:
+    driver: bridge
+
+# 定义数据卷，用来持久化数据，防止Docker重启后数据丢失
+volumes:
+  postgres_data:
+  redis_data:
+  grafana_data:
+  suricata_logs:
+
+services:
+  # 1. PostgreSQL 数据库
+  postgres:
+    image: postgres:15-alpine
+    container_name: soc-ctf-postgres
+    environment:
+      POSTGRES_USER: ctf_admin
+      POSTGRES_PASSWORD: ctf_secure_pass_2024  # 数据库密码，先随便设一个
+      POSTGRES_DB: soc_ctf_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"  # 映射端口，方便我们用工具连接数据库
+    networks:
+      - soc-ctf-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ctf_admin -d soc_ctf_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. Redis 缓存和消息队列
+  redis:
+    image: redis:7-alpine
+    container_name: soc-ctf-redis
+    command: redis-server --requirepass ctf_redis_pass_2024  # Redis密码
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - soc-ctf-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "ctf_redis_pass_2024", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
